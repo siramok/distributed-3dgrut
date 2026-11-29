@@ -1,0 +1,30 @@
+# @package _global_
+
+# Per-domain 3DGUT training (GS strategy) for the in-situ volume pipeline.
+
+# order in which configs override each other (/* - denotes a relative search path)
+defaults:
+  - /base_gs
+  - /dataset: nerf
+  - /initialization: fused_point_cloud
+  - /render: 3dgut
+  - _self_
+
+val_frequency: 999999 # no periodic validation pass
+n_iterations: 30000 # the paper's GS schedule
+num_workers: 8
+
+# The in-situ pipeline expects the run dir <out_dir>/<experiment_name>/<object name> (no timestamp)
+run_name_timestamp: false
+
+checkpoint:
+  iterations: ${int_list:[ 30000 ]}
+
+# Test-set evaluation writes phase1-metrics.json / phase1-render-timing.json (see threedgrut/render.py)
+volume_eval: true
+
+export_ply:
+  enabled: true
+
+interval_checkpoint:
+  enabled: true

@@ -1,0 +1,57 @@
+**__pycache__
+.vscode
+CLAUDE.md
+.polyscope.ini
+.venv/
+
+external/
+runs/
+extra_info/
+wandb/
+outputs/
+eval/
+venv/
+
+debug_**
+
+utils/ngc/grid_search_configs
+
+imgui.ini
+data
+
+thirdparty/kaolin/
+
+threedgrt_tracer/.ninja_log
+threedgrt_tracer/include/3dgrt/kernels/slang/*.cuh*
+threedgut_tracer/include/threedgutSlang.cuh
+*.egg-info
+.idea
+
+grid_search
+
+libs/
+results/
+thirdparty/ncore/
+
+playground/assets/
+# Playground assets are fetched by threedgrut_playground/download_assets.sh (sphere.obj is tracked)
+threedgrut_playground/assets/*.obj
+threedgrut_playground/assets/*.hdr
+!threedgrut_playground/assets/sphere.obj
+
+assets/nvidia-hq.gif
+assets/playground_glass.gif
+
+uv.lock
+
+tools/**/.pytest_cache/
+
+# Standalone validation skill repo (lives in-tree during the transition).
+/threedgrut_usd_validation/
+
+# Site-specific HPC configuration (copy from site.env.example)
+experiments/polaris/site.env
+
+# Tool caches
+.ruff_cache/
+plots/

@@ -1,0 +1,231 @@
+defaults:
+  - _self_
+  - /strategy: gs
+  - override hydra/hydra_logging: disabled
+  - override hydra/job_logging: disabled
+
+path: ???
+seed_initialization: 42  # seed for rng in model initialization
+experiment_name: ""
+object_name_override: ""
+resume: ""
+out_dir: "./runs"
+run_name_timestamp: true # run dir is <out_dir>/<experiment_name>/<object name>-<timestamp>; false drops the timestamp
+n_iterations: 30000
+with_gui: false
+with_viser_gui: false
+gui_update_from_device: true
+val_frequency: 5000
+num_workers: 24
+use_wandb: false
+wandb_project: "3dgrt"
+test_last: true
+validate_first: false
+log_frequency: 1
+compute_extra_metrics: true
+# Test-set evaluation flavor (threedgrut/render.py). false: upstream 3DGRUT evaluation
+# (TensorBoard test metrics, best/worst images). true: in-situ volume pipeline evaluation
+# ([0,1]-clipped metrics, GT|pred|diff images, phase1-metrics.json, phase1-render-timing.json).
+volume_eval: false
+
+enable_frame_timings: false
+
+enable_writer: true
+writer:
+  hit_stat_frequency: 999999
+  max_num_hits: 128
+  log_image_views: ${int_list:[ 0, 13, 27, 43, 78 ]}
+
+export_ply:
+  enabled: false
+  path: ""
+import_ply:
+  enabled: false
+  path: ""
+  init_global_step: 0
+  
+export_usd:
+  enabled: false
+  path: ""
+  apply_normalizing_transform: true
+  format: standard  # "nurec" for internal USDVol format, "standard" for USDVol ParticleField3DGaussianSplat
+  half_precision: false
+  export_cameras: true
+  export_background: true
+  # zDepth | cameraDistance | rayHitDistance
+  # null: 3dgrt or 3dgut with k_buffer_size > 0 -> rayHitDistance
+  #       3dgut without k-buffer -> zDepth if global_z_order else cameraDistance
+  sorting_mode_hint: null
+  # Enable post-processing export when the checkpoint contains a supported module.
+  # Defaults to true; ppisp-integration-mode controls how PPISP is exported.
+  export_post_processing: true
+  # spg-runtime authors PPISP as Omniverse SPG shaders applied at render time.
+  # sh-optimized folds one fixed PPISP transform into Gaussian SH coefficients.
+  # spg-runtime | sh-optimized
+  ppisp-integration-mode: spg-runtime
+  # Optional fixed PPISP camera/frame. sh-optimized defaults unset values to 0;
+  # spg-runtime keeps dynamic per-camera/per-frame behavior when unset.
+  ppisp-reference-camera-id: null
+  ppisp-reference-frame-id: null
+  # Achromatic PPISP responsivity default authored on spg-runtime SPG shaders.
+  # To rescale asset radiance by k while preserving the PPISP input magnitude,
+  # set scene-radiance-scale: k and ppisp-responsivity: 1/k.
+  ppisp-responsivity: 1.0
+  # null = auto-export controllers when the PPISP checkpoint has them.
+  # true = require controller export; false = force static/time-sampled fallback.
+  enable-ppisp-controller-export: null
+  # Number of optimizer steps for sh-optimized export. null uses the default (3000).
+  sh-optimization-num-iterations: null
+  # Multiplicative scale applied to exported SH radiance.
+  scene-radiance-scale: 1.0
+  # USD timeCodesPerSecond; time codes are bare frame indices so this sets playback speed
+  frames_per_second: 1.0
+
+model:
+  density_activation: sigmoid
+  scale_activation: exp
+  default_density: 0.1
+  default_scale_factor: 1.0
+  optimize_density: true
+  optimize_features_albedo: true
+  optimize_features_specular: true
+  optimize_features: true
+  optimize_position: true
+  optimize_rotation: true
+  optimize_scale: true
+  bvh_update_frequency: 1
+  feature_type: "sh" # one of [sh, nht] # sh: spherical harmonics radiance, nht: neural harmonics texture
+  progressive_training:
+    init_n_features: 0 # sh: initial sh deg | mlp: num of dims initially unmasked
+    max_n_features: 3 # sh: maximum sh deg | mlp: total num of dims finally unmasked
+    increase_frequency: 1000 # unmask more feature dimensions every N global steps
+    increase_step: 1 # sh: how many degrees unmasked per step | mlp: how many dims unmasked per step
+
+  nht_features:
+    dim: 48
+    init_min: -1.5707963267948966
+    init_max: 1.5707963267948966
+    activation:
+      type: "sincos"
+      num_frequencies: 1
+    interpolation_type: "barycentric"
+
+  nht_decoder:
+    enabled: true
+    hidden_dim: 128
+    num_layers: 3
+    dir_encoding: "SphericalHarmonics"
+    dir_encoding_degree: 3
+    sh_scale: 3.0
+    center_ray_encoding: false
+    output_activation: "Sigmoid"
+    unpremultiply_alpha: false
+    learning_rate: 0.00068
+    reg_weight: 0.0
+    scheduler:
+      type: "cosine"
+      decay_final: 0.1
+      max_steps: 30000
+    ema_decay: 0.95
+    ema_start_step: 0
+    color_refine_steps: 3000
+
+  background:
+    name: background-color # one of [skip-background, background-color]
+    color: black # one of [black, white, random] needs to be defined if name == background-color
+
+  print_stats: true
+
+checkpoint:
+  iterations: ${int_list:[ 7000, 30000 ]}
+
+optimizer:
+  type: adam # We only support adam and selective_adam for now
+  lr: 0.0
+  eps: 1.e-15
+  params:
+    positions:
+      lr: 0.00016 # 3DGS value: 0.00016 initial and decayed to 0.0000016
+    density:
+      lr: 0.05 # 3DGS value: 0.05
+    features_albedo:
+      lr: 0.0025 # 3DGS value: 0.0025
+    features_specular:
+      lr: ${div:${optimizer.params.features_albedo.lr},20} # 3DGS value 20x smaller than lr of features_albedo
+    features:
+      lr: 0.015
+    rotation:
+      lr: 0.001 # 3DGS value: 0.001
+    scale:
+      lr: 0.005 # 3DGS value: 0.005
+
+scheduler:
+  positions:
+    # In the 3DGS paper they additionally have a parameter lr_delay_mult, but is is not being used so I drop it here
+    type: exp
+    lr_init: ${optimizer.params.positions.lr}
+    lr_final: 0.0000016
+
+    max_steps: 30000
+
+  density:
+    type: skip
+
+  features:
+    type: cosine
+    decay_final: 0.1
+    max_steps: 30000
+
+loss:
+  use_l1: true
+  lambda_l1: 0.8
+  
+  use_l2: false
+  lambda_l2: 1.0
+
+  use_ssim: true
+  lambda_ssim: 0.2
+
+  use_opacity: false
+  lambda_opacity: 0.0
+
+  use_scale: false
+  lambda_scale: 0.0
+
+# Post-processing configuration
+post_processing:
+  # null | "ppisp" | "linear-to-srgb"
+  method: null
+  # Enable the controller for predicting per-frame corrections for novel views.
+  # When false, zero corrections are used for novel views.
+  use_controller: true
+  # Number of extra distillation steps after main training (only for "ppisp").
+  # When > 0, enables distillation mode: Gaussians and PPISP params are frozen,
+  # only the controller is trained for these additional steps.
+  n_distillation_steps: 5000
+
+# Stop training once the mean PSNR on (up to) max_val_views evenly spaced views of this run's
+# validation split reaches target_psnr; checked every check_every iterations.
+# The stop is logged as an "early_stop" event in <run dir>/timing.jsonl.
+early_stopping:
+  enabled: false
+  target_psnr: 35.0
+  check_every: 1000
+  max_val_views: 8
+
+# Interval checkpointing for post-hoc metric computation
+# Saves lightweight checkpoints at regular intervals with wall-clock timestamps
+# Use with scripts/compute_composited_metrics.py to compute PSNR without slowing training
+interval_checkpoint:
+  enabled: false
+  frequency: 1000  # Save every N iterations
+  save_optimizer: false  # true: also store optimizer state + strategy buffers (resumable, larger files)
+
+init_ply: null
+
+hydra:
+  output_subdir: null
+  job:
+    chdir: false
+  run:
+    dir: .
