@@ -1,0 +1,59 @@
+# @package _global_
+
+# Per-domain 3DGUT training (MCMC strategy) for the in-situ volume pipeline.
+
+# order in which configs override each other (/* - denotes a relative search path)
+defaults:
+  - /base_mcmc
+  - /dataset: nerf
+  - /initialization: fused_point_cloud
+  - /render: 3dgut
+  - _self_
+
+val_frequency: 999999 # no periodic validation pass
+n_iterations: 5000
+num_workers: 8
+
+# scheduler.positions.max_steps is intentionally left at the inherited 30000 (as in the
+# paper's runs), so over 5000 iterations the position learning rate decays only a little.
+
+# MCMC grows from a small initial set up to max_n_gaussians.
+# When num_gaussians is set, the loaded PLY will be subsampled to this count.
+# This allows MCMC to start small from representative points and grow.
+initialization:
+  num_gaussians: 100000
+
+loss:
+  lambda_opacity: 0.001  # reduced from 0.01 — volumetric data needs high-opacity Gaussians;
+                         # lower penalty allows solid regions to be represented
+                         # efficiently without consuming budget on stacked low-opacity Gaussians
+
+strategy:
+  add:
+    max_n_gaussians: 100000
+  relocate:
+    end_iteration: 20000  # keep relocating until end to recycle any Gaussians killed
+                          # by opacity regularization; doesn't disturb live Gaussians
+  perturb:
+    noise_lr: 500000.0  # kept at default; the noise is normalized by scene_extent (below)
+    normalize_by_scene_extent: true
+    end_iteration: 3000   # representative init is already good; stop perturbing early
+                          # to prevent knocking well-placed Gaussians out of position
+
+# The in-situ pipeline expects the run dir <out_dir>/<experiment_name>/<object name> (no timestamp)
+run_name_timestamp: false
+
+checkpoint:
+  iterations: ${int_list:[ 30000 ]}
+
+# Test-set evaluation writes phase1-metrics.json / phase1-render-timing.json (see threedgrut/render.py)
+volume_eval: true
+
+export_ply:
+  enabled: true
+
+export_ingp:
+  enabled: false
+
+interval_checkpoint:
+  enabled: true

@@ -1,0 +1,45 @@
+# @package _global_
+
+# Warm-start configuration for time-series training (MCMC strategy): the model is initialized
+# from the previous timestep's export_last.ply (import_ply.*, set by the job scripts).
+#
+# Differences from volume_mcmc_3dgut.yaml, as in the paper's runs:
+#   - Gaussian cap 50000 (cold start: 100000);
+#   - loss.lambda_opacity inherits 0.01 from base_mcmc (cold start: 0.001);
+#   - no relocate/perturb schedule overrides (strategy/mcmc.yaml defaults: relocate until
+#     25000, perturb until 27500, i.e. for the whole run);
+#   - interval checkpoints are not enabled.
+
+defaults:
+  - /base_mcmc
+  - /dataset: nerf
+  - /initialization: fused_point_cloud
+  - /render: 3dgut
+  - _self_
+
+# Short fine-tune: starting from the previous timestep's model needs fewer iterations than a cold start
+n_iterations: 4000
+val_frequency: 999999
+num_workers: 8
+
+strategy:
+  add:
+    max_n_gaussians: 50000
+  perturb:
+    normalize_by_scene_extent: true
+
+# The in-situ pipeline expects the run dir <out_dir>/<experiment_name>/<object name> (no timestamp)
+run_name_timestamp: false
+
+checkpoint:
+  iterations: ${int_list:[ 30000 ]}
+
+# Test-set evaluation writes phase1-metrics.json / phase1-render-timing.json (see threedgrut/render.py)
+volume_eval: true
+
+# Export PLY for next timestep's warm-start
+export_ply:
+  enabled: true
+
+export_ingp:
+  enabled: false

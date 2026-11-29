@@ -1,0 +1,31 @@
+#!/bin/bash -l
+#PBS -j oe
+# PBS job: experiments/prepare_datasets.sh on the job's nodes (submitted by submit_prepare.sh and
+# submit_views_ablation.sh).
+#
+# The submit scripts pass, through qsub -v:
+#   INSITU_REPO_ROOT   repository root (default: $PBS_O_WORKDIR)
+#   INSITU_JOB_ARGS    file with the prepare_datasets.sh arguments, one per line
+#   INSITU_SITE_ENV    site configuration (default: experiments/polaris/site.env)
+set -euo pipefail
+
+cd "${INSITU_REPO_ROOT:-${PBS_O_WORKDIR:?not a PBS job}}"
+# shellcheck source-path=SCRIPTDIR source=lib/common.sh
+source experiments/polaris/lib/common.sh
+# Environment preamble (site.env); a failing module load / activation stops the job (set -e) with this message.
+set -E
+trap 'echo "[error] job environment setup failed: \"$BASH_COMMAND\" (site_activate in ${INSITU_SITE_ENV}; check the module names and VENV_DIR there)" >&2' ERR
+set +u
+site_activate
+set -u
+trap - ERR
+set +E
+echo "[info] job ${PBS_JOBID:-?} on $(hostname): $(job_nodes) node(s), repository $REPO_ROOT"
+
+args=()
+if [[ -n "${INSITU_JOB_ARGS:-}" ]]; then
+    [[ -f "$INSITU_JOB_ARGS" ]] || die "job argument file not found: $INSITU_JOB_ARGS"
+    mapfile -t args < "$INSITU_JOB_ARGS"
+fi
+echo "[info] experiments/prepare_datasets.sh ${args[*]}"
+exec experiments/prepare_datasets.sh "${args[@]}"

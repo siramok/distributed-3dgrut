@@ -1,0 +1,32 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite the paper below."
+title: "Scalable Training and Rendering of 3D Gaussians for Large-Scale Scientific Data"
+license: Apache-2.0
+authors:
+  - family-names: Sewell
+    given-names: Andres
+  - family-names: Han
+    given-names: Mengjiao
+  - family-names: Wu
+    given-names: Qi
+  - family-names: Petruzza
+    given-names: Steve
+preferred-citation:
+  type: article
+  title: "Scalable Training and Rendering of 3D Gaussians for Large-Scale Scientific Data"
+  authors:
+    - family-names: Sewell
+      given-names: Andres
+    - family-names: Han
+      given-names: Mengjiao
+    - family-names: Wu
+      given-names: Qi
+    - family-names: Petruzza
+      given-names: Steve
+  journal: "Proceedings of the ACM on Computer Graphics and Interactive Techniques"
+  volume: 9
+  issue: 4
+  start: 55
+  year: 2026
+  month: 7
+  doi: "10.1145/3820022"
